@@ -1,0 +1,28 @@
+services:
+  applicant-service:
+    image: ${DOCKERHUB_USERNAME:-huuthanhmay14th}/applicant-service:${IMAGE_TAG:-latest}
+    expose:
+      - "8082"
+    environment:
+      SPRING_CONFIG_IMPORT: optional:configserver:http://config-server:8888
+      APPLICANT_DB_PASSWORD: ${APPLICANT_DB_PASSWORD}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    healthcheck:
+      test: [ "CMD-SHELL", "wget -qO- http://localhost:9093/actuator/health | grep -q UP || exit 1" ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    networks:
+      - microservices-network
+    restart: unless-stopped
+
+networks:
+  microservices-network:
+    external: true
