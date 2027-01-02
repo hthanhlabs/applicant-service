@@ -69,6 +69,8 @@ jobs:
           context: .
           file: ./Dockerfile
           load: true
+          build-args: |
+            APK_CACHE_BUST=${{ github.sha }}
           cache-from: type=gha,scope=applicant-service
           cache-to: type=gha,mode=max,scope=applicant-service
           tags: |

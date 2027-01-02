@@ -14,8 +14,12 @@ RUN ./gradlew bootJar --no-daemon
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-# Vá các package hệ điều hành đã có bản sửa lỗi
-RUN apk upgrade --no-cache \
+# Vá các package hệ điều hành đã có bản sửa lỗi.
+# ARG này buộc layer apk upgrade luôn chạy lại mỗi build (giá trị truyền
+# từ CI là github.sha, luôn đổi), tránh bị Docker layer cache (GHA cache)
+# giữ lại bản patch cũ khi base image image đã có CVE fix mới.
+ARG APK_CACHE_BUST=1
+RUN apk update && apk upgrade --no-cache \
     && addgroup -S -g 10001 app \
     && adduser -S -u 10001 -G app app
 

@@ -350,8 +350,27 @@ class ApplicantApiIntegrationTest {
                 .expectStatus().isEqualTo(400)
                 .expectBody(JsonNode.class)
                 .value(body -> {
-                    assertThat(body.path("code").asText()).isEqualTo("APPLICANT_VALIDATION_FAILED");
-                    assertThat(body.path("fieldErrors").path("id").asText()).isEqualTo("Invalid value");
+                    assertThat(body.path("code").asText())
+                            .isEqualTo("APPLICANT_INVALID_PATH_PARAMETER");
+                    assertThat(body.path("message").asText()).contains("id");
+                });
+    }
+
+    @Test
+    void invalidUuidPathVariableAdadDaddReturnsInvalidPathParameterCode() {
+        client.get().uri("/api/applicants/adad-dadd")
+                .header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-User-Roles", "ROLE_ADMIN")
+                .exchange()
+                .expectStatus().isEqualTo(400)
+                .expectBody(JsonNode.class)
+                .value(body -> {
+                    assertThat(body.path("code").asText())
+                            .isEqualTo("APPLICANT_INVALID_PATH_PARAMETER");
+                    assertThat(body.path("message").asText())
+                            .contains("adad-dadd")
+                            .contains("id")
+                            .contains("UUID");
                 });
     }
 
@@ -413,7 +432,31 @@ class ApplicantApiIntegrationTest {
                 .value(body -> {
                     assertThat(body.path("code").asText()).isEqualTo("APPLICANT_VALIDATION_FAILED");
                     assertThat(body.path("message").asText())
-                            .isEqualTo("Request body is missing or malformed");
+                            .isEqualTo("Invalid value for field: dateOfBirth");
+                    assertThat(body.path("fieldErrors").path("dateOfBirth").asText())
+                            .isEqualTo("Invalid format, expected: LocalDate");
+                });
+    }
+
+    @Test
+    void malformedDateOfBirthReturnsFieldSpecificMessage() {
+        Map<String, Object> payload = new java.util.HashMap<>(
+                createPayload(uniqueNationalId(), "Bad Date Specific"));
+        payload.put("dateOfBirth", "2004-99-99");
+
+        client.post().uri("/api/applicants")
+                .header("X-User-Id", UUID.randomUUID().toString())
+                .header("X-User-Roles", "ROLE_USER")
+                .body(payload)
+                .exchange()
+                .expectStatus().isEqualTo(400)
+                .expectBody(JsonNode.class)
+                .value(body -> {
+                    assertThat(body.path("code").asText()).isEqualTo("APPLICANT_VALIDATION_FAILED");
+                    assertThat(body.path("message").asText())
+                            .contains("dateOfBirth")
+                            .isNotEqualTo("Request body is missing or malformed");
+                    assertThat(body.path("fieldErrors").has("dateOfBirth")).isTrue();
                 });
     }
 

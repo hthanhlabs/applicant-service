@@ -153,8 +153,11 @@ class ApplicantWebTest {
                 .exchange()
                 .expectStatus().isEqualTo(400)
                 .expectBody(JsonNode.class)
-                .value(body -> assertThat(body.path("code").asText())
-                        .isEqualTo("APPLICANT_VALIDATION_FAILED"));
+                .value(body -> {
+                    assertThat(body.path("code").asText())
+                            .isEqualTo("APPLICANT_VALIDATION_FAILED");
+                    assertThat(body.path("message").asText()).contains("dateOfBirth");
+                });
 
         client.get().uri("/api/applicants/me")
                 .header("X-User-Id", UUID.randomUUID().toString())
@@ -198,8 +201,9 @@ class ApplicantWebTest {
                 .expectStatus().isEqualTo(400)
                 .expectBody(JsonNode.class)
                 .value(body -> {
-                    assertThat(body.path("code").asText()).isEqualTo("APPLICANT_VALIDATION_FAILED");
-                    assertThat(body.path("fieldErrors").path("id").asText()).isEqualTo("Invalid value");
+                    assertThat(body.path("code").asText())
+                            .isEqualTo("APPLICANT_INVALID_PATH_PARAMETER");
+                    assertThat(body.path("message").asText()).contains("id");
                 });
 
         client.get().uri("/api/applicants")
