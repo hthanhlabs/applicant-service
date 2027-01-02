@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.util.LinkedHashMap;
 import java.util.Locale;
@@ -40,17 +41,34 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiErrorResponse> handleNotReadable(
             HttpMessageNotReadableException ex, HttpServletRequest request) {
+        String message = "Request body is missing or malformed";
+        Map<String, String> fieldErrors = null;
+
+        Throwable cause = ex.getCause();
+        if (cause instanceof InvalidFormatException ife && !ife.getPath().isEmpty()) {
+            String fieldName = ife.getPath().get(0).getPropertyName();
+            String targetType = ife.getTargetType() != null
+                    ? ife.getTargetType().getSimpleName()
+                    : "expected type";
+            message = "Invalid value for field: " + fieldName;
+            fieldErrors = Map.of(fieldName, "Invalid format, expected: " + targetType);
+        }
+
         return buildError(HttpStatus.BAD_REQUEST, "APPLICANT_VALIDATION_FAILED",
-                "Request body is missing or malformed", request, null);
+                message, request, fieldErrors);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiErrorResponse> handleTypeMismatch(
             MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
-        Map<String, String> errors = new LinkedHashMap<>();
-        errors.put(ex.getName(), "Invalid value");
-        return buildError(HttpStatus.BAD_REQUEST, "APPLICANT_VALIDATION_FAILED",
-                "Request validation failed", request, errors);
+        String requiredType = ex.getRequiredType() != null
+                ? ex.getRequiredType().getSimpleName()
+                : "valid format";
+        String message = String.format(
+                "Invalid value '%s' for parameter '%s': expected %s",
+                ex.getValue(), ex.getName(), requiredType);
+        return buildError(HttpStatus.BAD_REQUEST, "APPLICANT_INVALID_PATH_PARAMETER",
+                message, request, null);
     }
 
     @ExceptionHandler(ApplicantNotFoundException.class)

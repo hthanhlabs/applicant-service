@@ -12,8 +12,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 import java.io.InputStream;
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -24,19 +26,8 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void handleNotReadableReturns400ValidationFailed() {
-        HttpInputMessage inputMessage = new HttpInputMessage() {
-            @Override
-            public InputStream getBody() {
-                return InputStream.nullInputStream();
-            }
-
-            @Override
-            public HttpHeaders getHeaders() {
-                return new HttpHeaders();
-            }
-        };
         HttpMessageNotReadableException ex =
-                new HttpMessageNotReadableException("Cannot deserialize value", inputMessage);
+                new HttpMessageNotReadableException("Cannot deserialize value", emptyInputMessage());
 
         ResponseEntity<ApiErrorResponse> response =
                 handler.handleNotReadable(ex, request("/api/applicants", "corr-1"));
@@ -52,17 +43,38 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
-    void handleTypeMismatchReturns400WithFieldError() {
-        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
-                "not-a-uuid", UUID.class, "id", null, new IllegalArgumentException("bad uuid"));
+    void handleNotReadableWithInvalidFormatReturnsFieldSpecificMessage() {
+        InvalidFormatException cause = InvalidFormatException.from(
+                null, "Cannot deserialize value of type LocalDate", "not-a-date", LocalDate.class);
+        cause.prependPath(new Object(), "dateOfBirth");
+        HttpMessageNotReadableException ex = new HttpMessageNotReadableException(
+                "Cannot deserialize value", cause, emptyInputMessage());
 
         ResponseEntity<ApiErrorResponse> response =
-                handler.handleTypeMismatch(ex, request("/api/applicants/not-a-uuid", null));
+                handler.handleNotReadable(ex, request("/api/applicants", "corr-2"));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody()).isNotNull();
         assertThat(response.getBody().code()).isEqualTo("APPLICANT_VALIDATION_FAILED");
-        assertThat(response.getBody().fieldErrors()).containsEntry("id", "Invalid value");
+        assertThat(response.getBody().message()).isEqualTo("Invalid value for field: dateOfBirth");
+        assertThat(response.getBody().fieldErrors())
+                .containsEntry("dateOfBirth", "Invalid format, expected: LocalDate");
+    }
+
+    @Test
+    void handleTypeMismatchReturns400WithInvalidPathParameterCode() {
+        MethodArgumentTypeMismatchException ex = new MethodArgumentTypeMismatchException(
+                "adad-dadd", UUID.class, "id", null, new IllegalArgumentException("bad uuid"));
+
+        ResponseEntity<ApiErrorResponse> response =
+                handler.handleTypeMismatch(ex, request("/api/applicants/adad-dadd", null));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody()).isNotNull();
+        assertThat(response.getBody().code()).isEqualTo("APPLICANT_INVALID_PATH_PARAMETER");
+        assertThat(response.getBody().message())
+                .isEqualTo("Invalid value 'adad-dadd' for parameter 'id': expected UUID");
+        assertThat(response.getBody().fieldErrors()).isNull();
     }
 
     @Test
@@ -160,6 +172,20 @@ class GlobalExceptionHandlerTest {
         assertThat(response.getBody().message()).isEqualTo("Unexpected internal error");
         assertThat(response.getBody().message()).doesNotContain("password");
         assertThat(response.getBody().traceId()).isEqualTo("corr-500");
+    }
+
+    private HttpInputMessage emptyInputMessage() {
+        return new HttpInputMessage() {
+            @Override
+            public InputStream getBody() {
+                return InputStream.nullInputStream();
+            }
+
+            @Override
+            public HttpHeaders getHeaders() {
+                return new HttpHeaders();
+            }
+        };
     }
 
     private MockHttpServletRequest request(String uri, String correlationId) {
