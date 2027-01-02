@@ -1,5 +1,13 @@
 # Changelog
 
+## 2027-01-02
+
+### Cập nhật
+- `GlobalExceptionHandler`: tách `MethodArgumentTypeMismatchException` (path variable sai định dạng, ví dụ `{id}` không phải UUID) thành code riêng `APPLICANT_INVALID_PATH_PARAMETER` (400), không còn dùng chung `APPLICANT_VALIDATION_FAILED` với lỗi validate body — message nêu rõ giá trị/tham số/kiểu mong đợi.
+- `HttpMessageNotReadableException` (JSON sai cú pháp hoặc field sai kiểu, ví dụ `dateOfBirth` sai format): bóc tách tên field gây lỗi từ `InvalidFormatException`, trả message field-specific (`Invalid value for field: dateOfBirth`) kèm `fieldErrors` thay vì message chung chung `Request body is missing or malformed`.
+- Thêm test cho cả 2 thay đổi trên ở `GlobalExceptionHandlerTest`, `ApplicantWebTest`, `ApplicantApiIntegrationTest`.
+- `Dockerfile`: thêm `ARG APK_CACHE_BUST` (giá trị `github.sha` truyền từ CI) ngay trước bước `apk update && apk upgrade`, ép layer đó luôn chạy lại — khắc phục việc Docker layer cache (GHA) giữ nguyên bản vá OS package cũ khiến Trivy báo lại CVE đã có bản vá (`sqlite-libs` CVE-2026-154739/154740) dù image được build lại.
+
 ## 2026-12-30
 
 ### Khởi tạo
