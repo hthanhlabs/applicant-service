@@ -59,7 +59,8 @@ Code thành công: `APPLICANT_CREATE_SUCCESS` (201), `APPLICANT_FETCH_SUCCESS` (
 
 | HTTP | Code | Khi nào |
 |---|---|---|
-| 400 | `APPLICANT_VALIDATION_FAILED` | Dữ liệu body vi phạm ràng buộc; `{id}` không phải UUID (`fieldErrors.id`) |
+| 400 | `APPLICANT_VALIDATION_FAILED` | Body vi phạm ràng buộc (`fieldErrors` theo field); JSON sai cú pháp hoặc field sai kiểu (ví dụ `dateOfBirth` sai format) — message nêu rõ tên field, ví dụ `Invalid value for field: dateOfBirth` |
+| 400 | `APPLICANT_INVALID_PATH_PARAMETER` | `{id}` trong path không phải UUID hợp lệ — message nêu rõ giá trị, tên tham số và kiểu mong đợi |
 | 403 | `APPLICANT_ACCESS_DENIED` | Thiếu/sai `X-User-Id`, không phải owner/admin, hoặc không có `ROLE_ADMIN` khi lấy danh sách |
 | 404 | `APPLICANT_NOT_FOUND` | Không tìm thấy hồ sơ (kể cả `/me` chưa có hồ sơ) |
 | 409 | `APPLICANT_ALREADY_HAS_PROFILE` | `userId` đã có hồ sơ |
@@ -67,7 +68,7 @@ Code thành công: `APPLICANT_CREATE_SUCCESS` (201), `APPLICANT_FETCH_SUCCESS` (
 | 4xx | `APPLICANT_REQUEST_ERROR` | Lỗi `ResponseStatusException` khác |
 | 500 | `APPLICANT_INTERNAL_ERROR` | Lỗi hệ thống, chi tiết chỉ nằm trong log |
 
-JSON sai cú pháp hoặc `dateOfBirth` sai format trả 400 `APPLICANT_VALIDATION_FAILED` với message `Request body is missing or malformed`. Khi gọi qua gateway, lỗi thiếu/sai/revoked token do gateway trả 401 (`GATEWAY_MISSING_TOKEN`, `GATEWAY_INVALID_TOKEN`, `GATEWAY_TOKEN_REVOKED`).
+`APPLICANT_VALIDATION_FAILED` (lỗi dữ liệu body) và `APPLICANT_INVALID_PATH_PARAMETER` (lỗi định dạng tham số trên path) dùng 2 code riêng biệt dù cùng trả 400, để client phân biệt được nguồn gốc lỗi. Khi gọi qua gateway, lỗi thiếu/sai/revoked token do gateway trả 401 (`GATEWAY_MISSING_TOKEN`, `GATEWAY_INVALID_TOKEN`, `GATEWAY_TOKEN_REVOKED`).
 
 ## Database
 
@@ -104,6 +105,8 @@ docker compose up -d --wait
 ```
 
 Image lấy theo `${DOCKERHUB_USERNAME:-huuthanhmay14th}/applicant-service:${IMAGE_TAG:-latest}`. Container không publish port ra host; healthcheck gọi `http://localhost:9093/actuator/health`, API gọi trong network `microservices-network` qua port `8082`.
+
+`Dockerfile` có `ARG APK_CACHE_BUST` truyền từ CI (`github.sha`, luôn đổi mỗi build) ngay trước bước `apk update && apk upgrade`, để layer đó luôn chạy lại thay vì bị Docker layer cache (GHA `cache-from`/`cache-to`) giữ nguyên bản vá OS package cũ — tránh Trivy báo lại CVE đã có bản vá trong khi image build lại không thực sự pull bản vá mới. Layer cache của Gradle dependencies phía trên không bị ảnh hưởng.
 
 ## Phát triển và test
 
